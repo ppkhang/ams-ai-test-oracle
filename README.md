@@ -38,6 +38,4 @@ Dataset (from the team SRS) -> reference oracle -> AI generation with fixed prom
 - Generation time and review time were not measured.
 - `results/raw_run1.json` is the raw model output of the run, as recovered from the original chat. It matches the per-sample output recorded in the workbook for all 20 sample IDs and all 12 ambiguity flags. Interface, temperature and generation time were not recorded.
 
-## Status
 
-Draft. Independent blind scoring of four samples (AI-12, AI-13, AI-14, AI-20) is pending.
