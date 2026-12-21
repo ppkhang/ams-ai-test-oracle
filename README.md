@@ -12,7 +12,7 @@ The system under study is the group's Apartment Management System (Emerald Skyli
 
 | Folder | What it holds |
 |---|---|
-| `paper/` | Paper draft: LaTeX source (`main.tex`, IEEEtran class; compile with pdflatex, e.g. on Overleaf) |
+| `paper/` | Paper draft: compiled PDF (`AMS_AI_Test_Oracle_Paper.pdf`) and LaTeX source (`main.tex`, IEEEtran class; compile with pdflatex, e.g. on Overleaf) |
 | `prompt/` | Prompt P-01, used for the single batch run |
 | `data/` | The 20 samples with their reference (gold) oracles: 12 clear, 6 ambiguous, 2 conflict |
 | `results/` | AI output and the proposed rubric scores per sample |
