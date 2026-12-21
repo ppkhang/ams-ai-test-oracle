@@ -1,0 +1,319 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\sloppy
+
+\begin{document}
+
+\title{Evaluating AI-Assisted Test Oracle Generation from Requirements: A Pilot Study on an Apartment Management System}
+
+\author{
+\IEEEauthorblockN{Ha Nguyen Viet Anh\textsuperscript{1,6}, Pham Phu Khang\textsuperscript{2,6}, Pham Thai Vinh\textsuperscript{3,6}, Nguyen Dang Minh Quan\textsuperscript{4,6}, Truc Nguyen\textsuperscript{5,6,*}}
+\IEEEauthorblockA{\textsuperscript{1,2,3,4,5}Faculty of Software Engineering, University of Information Technology, Ho Chi Minh City, Vietnam\\
+\textsuperscript{6}Vietnam National University, Ho Chi Minh City, Vietnam\\
+Email: \textsuperscript{1}23520043@gm.uit.edu.vn, \textsuperscript{2}23520706@gm.uit.edu.vn, \textsuperscript{3}23521795@gm.uit.edu.vn,\\
+\textsuperscript{4}24521437@gm.uit.edu.vn, \textsuperscript{5}trucntt@uit.edu.vn\\
+\textsuperscript{*}Corresponding Author: Truc Nguyen (trucntt@uit.edu.vn)}
+}
+
+\maketitle
+
+\begin{abstract}
+Determining expected results for software test cases remains a challenging activity because testers must interpret requirements, business rules, user roles, and system states before deciding whether an observed outcome is correct. This oracle problem becomes more difficult when requirements are incomplete, ambiguous, or inconsistent. Large language models (LLMs) may assist testers by drafting observable expected results, but they may also introduce behavior that is not supported by the specification. This paper reports a preliminary study of LLM-assisted test oracle generation for the Emerald Skyline Apartment Management System (AMS). We constructed a 20-sample dataset from the project's Software Requirements Specification, including 12 clear, 6 ambiguous, and 2 conflicting cases. A fixed prompt (P-01) instructed Claude Sonnet 5.5 to produce structured expected results, cite requirement identifiers, and explicitly report uncertainty. The pilot consisted of one batch execution, followed by a rubric-based assessment proposed by the same model. The preliminary assessment indicated full requirement-alignment scores for 19 of 20 samples and ambiguity flags for 7 of 8 ambiguous or conflicting samples. However, the assessment was not independently replicated, the overall rubric had not been formally approved, and review time was not measured. Therefore, these figures are descriptive pilot observations rather than validated accuracy estimates. The study provides a traceable workflow, prompt template, sample set, and evaluation rubric for examining the appropriate role of LLMs as test-oracle drafting assistants under human review.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Software Testing, Test Oracle, Large Language Models, Requirements-Based Testing, Expected Results, Apartment Management System, Human-in-the-Loop
+\end{IEEEkeywords}
+
+\section{Introduction}
+Software testing requires more than executing test inputs: a tester must also determine the expected outcome against which the observed system behavior is compared. This expected outcome is commonly represented by a test oracle. In practice, deriving an oracle can require interpreting use cases (UCs), functional requirements (FRs), non-functional requirements (NFRs), business rules (BRs), user permissions, and initial data states. When these sources are distributed across a Software Requirements Specification (SRS), the process can become time-consuming and vulnerable to interpretation errors. This challenge is part of the well-known oracle problem in software testing \cite{barr2015}.
+
+Large language models (LLMs) offer a potential way to assist this activity. Given a requirement and its context, an LLM can draft a structured expected result and identify relevant conditions. Nevertheless, fluent output does not guarantee correctness. A model may omit a required condition, confuse a state transition, invent a rejection message, or select one interpretation when the source documents contradict each other. Such errors are particularly important in domains involving payments, access control, and workflow state.
+
+This paper investigates AI-assisted test oracle generation in the Emerald Skyline Apartment Management System (AMS). The project SRS used for this pilot contains 14 use cases, 10 functional requirements, and 9 business rules. The research focuses on whether an LLM can draft requirement-aligned expected results and whether it can recognize insufficient or conflicting specifications rather than silently guessing.
+
+The study makes four practical contributions:
+\begin{itemize}[leftmargin=*]
+    \item a 20-sample requirement-based dataset covering clear, ambiguous, and conflicting cases;
+    \item a fixed prompt template (P-01) that requires observable expected results, source references, and uncertainty reporting;
+    \item a five-criterion rubric for reviewing generated oracles; and
+    \item a preliminary analysis of one batch execution, including observed strengths, failure patterns, and limitations.
+\end{itemize}
+
+The study is deliberately scoped as a pilot. It does not claim that LLMs can replace human testers or that the observed percentages represent general model accuracy.
+
+\section{Background}
+\subsection{The Test Oracle Problem}
+A test oracle determines whether the result of a test execution is correct. Oracle construction can rely on specifications, models, contracts, previous executions, or other sources of expected behavior. However, some systems do not provide a complete or unambiguous oracle for every test condition. Barr et al. survey this problem and describe several approaches to oracle automation, while also identifying cases in which human judgment remains necessary \cite{barr2015}.
+
+For requirements-based testing, the oracle is often derived from textual statements. A useful expected result should be aligned with the source requirement, sufficiently complete, observable during testing, consistent with the initial context, and traceable to its source. If a requirement does not specify an exact message or state transition, a tester should avoid inventing one.
+
+\subsection{LLMs in Software Testing}
+LLMs have been investigated for several software testing activities, including test preparation, program repair, and test-oracle generation. Wang et al. survey the broader landscape of LLM-based software testing and identify test-case preparation and program repair among prominent research directions \cite{wang2023}. Dinella et al. present TOGA, a neural approach to generating test oracles from program context, demonstrating that oracle generation can be supported by learned models in code-centric settings \cite{dinella2022}.
+
+The present study differs in its input representation: the model receives requirement text and test context rather than source-code execution context. This makes requirement traceability and uncertainty reporting central evaluation concerns.
+
+\subsection{Ambiguity and Metamorphic Testing}
+When a complete expected output cannot be specified, metamorphic testing can provide an alternative by checking relations between multiple executions rather than requiring one absolute expected value \cite{chen2018}. In the AMS context, this may be relevant to calculation-related requirements where the SRS does not fully define formulas or boundary conditions. However, metamorphic relations were not implemented in the current pilot and are considered a possible extension.
+
+\section{Related Work}
+Research on test-oracle generation spans specification-based methods and learned approaches. Barr et al. provide a foundational survey of the oracle problem and discuss the limitations of relying on manually specified expected outcomes \cite{barr2015}. Dinella et al. introduce TOGA, which generates test oracles using neural methods and program-related information \cite{dinella2022}. Although relevant to automated oracle generation, TOGA's code-oriented setting differs from the requirement-driven setting examined in this paper.
+
+Wang et al. provide a survey of LLM applications in software testing, including test preparation and program repair \cite{wang2023}. More directly, Ma and Eisty examine LLM-generated test assertions derived from business requirements and report that outcomes vary across models and real-bug cases \cite{ma2026}. Their work is closely related to our research question, although their study uses Java programs and real bugs, whereas our pilot uses textual requirements from a single apartment-management system.
+
+Several peer-reviewed studies examine LLM-based oracle generation at the code level. Hossain and Dwyer fine-tune code LLMs for oracle generation and report that their approach produces more correct assertion oracles than TOGA \cite{hossain2025}. Molinelli et al. evaluate LLM-generated oracles on 13,866 oracles from 135 Java projects created after the models' training cutoffs, to avoid training-data contamination \cite{molinelli2025}. Bodicoat et al. study how prompting techniques and contextual inputs affect the quality of LLM-generated oracles \cite{bodicoat2025}. These studies measure oracle quality against program code, whereas our pilot starts from requirement text and asks whether the model reports missing or conflicting information.
+
+On the ambiguity side, Poulsen et al. investigate LLM-based ambiguity detection in requirements and report that detection without project context can produce many false alarms on well-written requirements \cite{poulsen2026}. This is relevant to our observation that the model flagged several clear samples as ambiguous (Section~\ref{sec:results}).
+
+Table~\ref{tab:related} summarizes the relationship between these studies and the present work. The table is a qualitative mapping based on the cited works and the scope of our pilot, not a systematic literature-review result.
+
+\begin{table}[htbp]
+\caption{Positioning of Related Work}
+\label{tab:related}
+\centering
+\footnotesize
+\begin{tabular}{p{0.28\linewidth}p{0.29\linewidth}p{0.32\linewidth}}
+\toprule
+\textbf{Study} & \textbf{Main focus} & \textbf{Relation to this study}\\
+\midrule
+Barr et al. \cite{barr2015} & Oracle problem survey & Conceptual basis for oracle construction and human judgment\\
+Dinella et al. \cite{dinella2022} & Neural test-oracle generation & Automated oracle generation, but code-oriented\\
+Wang et al. \cite{wang2023} & LLMs in software testing & Broader context for LLM-assisted testing\\
+Ma and Eisty \cite{ma2026} & Requirements-to-test-assertion generation & Closest requirement-driven comparison; preprint\\
+Hossain and Dwyer; Molinelli et al.; Bodicoat et al. \cite{hossain2025,molinelli2025,bodicoat2025} & LLM test-oracle generation from code & Shows LLM oracles are feasible; code-oriented rather than requirement-driven\\
+Poulsen et al. \cite{poulsen2026} & LLM ambiguity detection in requirements & Reports false alarms on well-written requirements, as in our over-flagging\\
+This paper & LLM-generated expected results from AMS requirements & Small, traceable pilot including ambiguous and conflicting requirements\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Research Questions and Study Design}
+\subsection{Research Questions}
+The study is guided by the following primary research question:
+
+\textit{RQ: When provided with an AMS use case or business rule, how well does an LLM-generated expected result align with a reviewed reference oracle, and does the model identify ambiguous or conflicting requirements?}
+
+Four sub-questions refine this investigation:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{RQ1:} How does the observed alignment differ between clear and ambiguous/conflicting requirements?
+    \item \textbf{RQ2:} What error patterns occur, such as missing conditions, incorrect states, invented behavior, or vague expected results?
+    \item \textbf{RQ3:} Does the model explicitly report gaps or contradictions instead of guessing?
+    \item \textbf{RQ4:} Is the output stable across repeated runs with the same prompt?
+\end{itemize}
+RQ4 remains unanswered because only one batch execution was conducted. Reviewer effort was included in the original research brief but could not be evaluated because review time was not recorded.
+
+\subsection{System and Requirement Baseline}
+The case study uses the Emerald Skyline AMS. The baseline SRS used for the pilot is the team's Report 3 SRS, which contains 14 UCs, 10 FRs, and 9 BRs and was confirmed by the team as final on 8 November 2026. A later requirements-review workbook prepared by a team member refers to an expanded set of 22 UCs, but that set is not part of the confirmed baseline. Therefore, the present dataset is limited to the Report 3 SRS. Voting, OCR, and booking requirements are excluded because their authoritative requirement text is not in that baseline.
+
+\subsection{Dataset Construction}
+The dataset contains 20 samples, each combining a requirement statement with a test context. Samples were classified according to requirement clarity:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Clear:} 12 samples, where the supplied requirement and context provide a sufficiently determinate expected result.
+    \item \textbf{Ambiguous:} 6 samples, where relevant conditions or expected behavior are not fully specified.
+    \item \textbf{Conflict:} 2 samples, where requirement sources provide incompatible interpretations.
+\end{itemize}
+
+The samples cover validation, state transitions, permissions, payment, calculation, notifications, and reliability-related NFRs. Table~\ref{tab:dataset} presents the distribution recorded in the research dataset.
+
+\begin{table}[htbp]
+\caption{Dataset Distribution by Requirement Clarity}
+\label{tab:dataset}
+\centering
+\footnotesize
+\begin{tabular}{lrr}
+\toprule
+\textbf{Category} & \textbf{Samples} & \textbf{Share}\\
+\midrule
+Clear & 12 & 60\%\\
+Ambiguous & 6 & 30\%\\
+Conflict & 2 & 10\%\\
+\midrule
+Total & 20 & 100\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Gold oracles were drafted from the SRS before the AI output was reviewed. The initial drafts were prepared with Claude, reviewed by the first author, and approved by the second author on 8 November 2026. This process provides a reviewed reference, but it is not equivalent to two independently authored human oracles. This limitation is considered in Section~\ref{sec:threats}.
+
+\subsection{Experimental Procedure}
+The pilot followed five stages:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Dataset preparation:} select requirement statements and test contexts from the AMS SRS.
+    \item \textbf{Reference-oracle preparation:} draft and review the expected result for each sample before examining the AI output.
+    \item \textbf{Prompt execution:} submit all 20 samples in one batch using P-01 and Claude Sonnet 5.5 on 8 November 2026.
+    \item \textbf{Output assessment:} compare the generated results with the reference oracles using the proposed rubric.
+    \item \textbf{Analysis:} summarize alignment, ambiguity detection, and observed error patterns.
+\end{enumerate}
+
+Only one batch run was performed. Generation time and human review time were not recorded. The model version was recorded as Claude Sonnet 5.5 in the research record, but a more detailed immutable model identifier and complete execution metadata were not available.
+
+\section{Prompt and Evaluation Method}
+\subsection{Prompt P-01}
+P-01 defines the model as a QA tester preparing an expected result for one AMS test case. Each sample provides requirement identifiers and text, related business rules, user role, and initial data state. The prompt imposes four principal constraints:
+\begin{enumerate}[leftmargin=*]
+    \item do not add behavior that is absent from the supplied source;
+    \item if the source is insufficient or contradictory, set \texttt{ambiguous=true} and list the missing information;
+    \item express expected results in observable terms, such as a message, state, or value; and
+    \item cite the requirement identifier supporting each expected-result statement.
+\end{enumerate}
+
+The output is a JSON object containing the sample identifier, input summary, expected results, preconditions, source references, assumptions, uncertainty, ambiguity flag, and missing information. The complete prompt is retained as a research artifact. P-01 was executed once; a proposed P-02 variant that removes source-reference and assumption requirements was not evaluated.
+
+\subsection{Evaluation Rubric}
+The research record defines five criteria, each scored from 0 to 2:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Requirement alignment:} whether the expected result is supported by the requirement.
+    \item \textbf{Completeness:} whether relevant conditions and outcomes are covered.
+    \item \textbf{Observability:} whether a tester can verify the stated outcome.
+    \item \textbf{Consistency:} whether the result is compatible with the supplied role and initial state.
+    \item \textbf{Traceability:} whether the output identifies the supporting requirement sources.
+\end{itemize}
+The maximum score is 10. The research record also proposes overall labels (Correct, Partial, Incorrect, and Ambiguous), with special handling for samples whose gold oracle is ambiguous or conflicting. However, the record explicitly states that the overall classification rules had not been formally agreed by the group before scoring. Consequently, this paper reports the criterion-level observations and ambiguity flags descriptively and does not treat the overall labels as a finalized measurement instrument.
+
+For ambiguous and conflicting cases, the central evaluation question is whether the model identifies the missing or contradictory information rather than selecting an unsupported interpretation. A sample may therefore contain a useful uncertainty statement while still presenting a potentially problematic expected-result direction; both aspects must be considered during human review.
+
+\section{Pilot Results}
+\label{sec:results}
+\subsection{Requirement Alignment}
+The preliminary evaluation matrix, whose scores were proposed by Claude, records a requirement-alignment score of 2 for 19 out of 20 samples (95\%). This figure is a model-generated assessment and has not been confirmed by an independent human evaluator. It should therefore be interpreted as an initial signal for further review, not as an independently validated accuracy rate.
+
+The same matrix records 12 clear samples as Correct under the proposed classification rule. For the remaining ambiguous and conflicting samples, the matrix records seven cases in which the model flagged ambiguity and one case (AI-13) in which it did not. Since the overall rubric was still marked as proposed, these labels are reported as the pilot record's provisional classifications.
+
+\begin{table}[htbp]
+\caption{Descriptive Summary of the Single-Batch Pilot}
+\label{tab:results}
+\centering
+\footnotesize
+\begin{tabular}{p{0.53\linewidth}r}
+\toprule
+\textbf{Observation} & \textbf{Recorded value}\\
+\midrule
+Total samples & 20\\
+Clear samples & 12\\
+Ambiguous samples & 6\\
+Conflicting samples & 2\\
+Alignment score = 2 & 19/20 (95\%)\\
+Ambiguity flagged in ambiguous/conflict samples & 7/8 (87.5\%)\\
+Clear samples incorrectly flagged as ambiguous & 5/12\\
+Critical errors recorded in the preliminary matrix & 0\\
+Human review time & Not measured\\
+Repeated-run consistency & Not measured\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ambiguity Detection and Error Patterns}
+The pilot record identifies three notable patterns.
+
+First, AI-13 did not flag ambiguity even though the reference oracle identified unresolved details about cancellation from states other than \textit{In Progress} and whether a cancellation reason is mandatory. The model produced an expected result and treated the supplied scenario as sufficiently clear. This is an example of a missing uncertainty flag.
+
+Second, the model set \texttt{ambiguous=true} for five of the twelve clear samples (AI-02, AI-05, AI-07, AI-11, and AI-14). These cases suggest that the model may sometimes overstate uncertainty even when the supplied requirement determines the core outcome. Similar false alarms on well-written requirements have been reported for LLM-based ambiguity detection \cite{poulsen2026}. The exact user-interface response may remain unspecified, but that does not necessarily make the underlying business outcome ambiguous.
+
+Third, AI-12 and AI-20 were correctly marked as ambiguous in the output, but each output also selected one interpretation in its expected-result section. AI-12 concerns a conflict between the sequential incident-status rule in BR-4 and an alternative flow in UC-12 that describes setting an incident to Completed. AI-20 concerns whether announcements can target an individual unit: UC-3 mentions block/floor/unit targeting, whereas BR-8 lists All Residents, Block, or Floor. These cases show why the presence of an ambiguity flag alone is not sufficient; reviewers must also check whether the generated expected result still commits to an unsupported interpretation.
+
+\subsection{Illustrative Cases}
+Table~\ref{tab:cases} summarizes four samples selected for closer analysis. The descriptions are based on the source requirements and the pilot evaluation record.
+
+\begin{table*}[htbp]
+\caption{Selected Cases Illustrating the Pilot's Main Findings}
+\label{tab:cases}
+\centering
+\footnotesize
+\begin{tabular}{p{0.09\textwidth}p{0.22\textwidth}p{0.27\textwidth}p{0.30\textwidth}}
+\toprule
+\textbf{Sample} & \textbf{Requirement issue} & \textbf{Model behavior} & \textbf{Evaluation implication}\\
+\midrule
+AI-12 & BR-4 prohibits skipped incident states, while UC-12 describes setting the status to Completed without specifying the starting state. & Flags ambiguity and explains the missing starting-state information, but its expected-result text still follows one interpretation. & A flag should not be treated as sufficient unless the expected result avoids unsupported commitment.\\
+AI-13 & Cancellation from In Progress is allowed, but other cancellation conditions and whether the reason is mandatory are unspecified. & Produces a definite expected result and does not flag ambiguity. & Demonstrates a missed specification gap.\\
+AI-14 & BR-6 states that only Unpaid invoices may be paid; the context provides an Overdue invoice. & Flags ambiguity because the exact rejection message and UI behavior are not specified. & The business outcome is clear even though the exact presentation is not.\\
+AI-20 & UC-3 mentions unit-level targeting, while BR-8 lists only All Residents, Block, or Floor. & Flags the conflict but also states the BR-8 interpretation in the expected result. & Conflicting sources require a product-owner decision before a definitive oracle can be approved.\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+AI-14 is particularly useful for distinguishing business-outcome certainty from presentation-level uncertainty. The SRS clearly prohibits reprocessing an Overdue invoice through the payment flow, but it does not define the exact message or response. A useful oracle should preserve the known prohibition while explicitly leaving the unspecified interface behavior open.
+
+\section{Discussion}
+\subsection{Appropriate Role of LLMs in Oracle Preparation}
+The pilot suggests that an LLM can be used as a drafting assistant when the requirement and test context are sufficiently explicit. P-01's requirements to cite sources and express observable outcomes provide a useful structure for reviewing the generated text. The model can also help surface some contradictions that might otherwise require manual cross-checking.
+
+However, the pilot does not support using generated expected results as approved test oracles without human review. In particular, the AI-12 and AI-20 examples show that a model may acknowledge a conflict and still proceed with one interpretation. Similarly, AI-13 shows that ambiguity detection can fail. Therefore, an appropriate workflow is to use the LLM to propose a draft, require source-level traceability, route uncertain cases to a human reviewer, and approve the final oracle only after the requirement owner resolves any conflict.
+
+\subsection{Requirement Quality as a Limiting Factor}
+The quality of the generated oracle is bounded by the quality of the input specification. Missing formulas, incomplete state-transition conditions, and inconsistent targeting rules cannot be reliably repaired by prompting alone. The AMS dataset intentionally retains such cases to examine whether the model reports uncertainty. This also means that some samples should not be judged solely by whether the model can produce a complete expected result; the correct behavior may be to identify that the source is insufficient.
+
+\subsection{Implications for QA Practice}
+Based on the pilot, we recommend the following controlled use:
+\begin{itemize}[leftmargin=*]
+    \item use AI-generated oracles as drafts for clear, source-backed requirements;
+    \item require requirement identifiers for every material expected-result statement;
+    \item separate a known business outcome from unspecified UI details;
+    \item route payment, authorization, and state-transition conflicts to a human reviewer or requirement owner;
+    \item retain the prompt, model identifier, input context, and raw output for reproducibility; and
+    \item do not convert an AI-generated oracle directly into an approved test case without review.
+\end{itemize}
+
+\section{Threats to Validity}
+\label{sec:threats}
+\subsection{Construct Validity}
+The proposed five-criterion rubric is intended to measure alignment, completeness, observability, consistency, and traceability. However, the overall classification rules were not formally approved before the preliminary scoring. In addition, the current workbook for blind scoring contains the four selected cases but has no completed independent ratings. Thus, the reported scores cannot yet establish the validity or reliability of the rubric.
+
+\subsection{Internal Validity}
+The gold-oracle drafts were initially prepared with Claude, and the tested model was also Claude Sonnet 5.5. The first author reviewed the drafts and the second author approved them, but the gold oracles were not independently authored by two human reviewers. This creates a risk of shared model-related assumptions or reviewer bias. The preliminary evaluation scores were also proposed by Claude, rather than independently assigned by a second evaluator.
+
+\subsection{External Validity}
+The dataset contains only 20 samples from one apartment-management system and one SRS baseline. It does not support generalization to other domains, systems, languages, or LLMs. The sample distribution is also small, so a change in the classification of one case can materially affect the reported percentages.
+
+\subsection{Reliability and Reproducibility}
+Only one batch run with one prompt and one recorded model version was conducted. Repeated-run consistency, model-version sensitivity, and prompt-variant comparisons were not measured. Human review time was also not recorded. The raw model output of the run is included in the repository, but the interface, sampling settings, and generation time were not recorded. These metadata should be preserved and the experiment repeated before stronger conclusions are drawn.
+
+\subsection{Requirements Baseline}
+The pilot uses the team-confirmed Report 3 SRS baseline of 14 UCs, 10 FRs, and 9 BRs. A later workbook refers to an expanded set of 22 UCs that is not part of this baseline, so the results say nothing about requirements added there. In addition, some requirements are known to be inconsistent with implementation findings. The reference oracle in this study is therefore based on the stated requirement baseline, not on an assumption that the running implementation is necessarily correct.
+
+\section{Conclusion and Future Work}
+This paper presented a preliminary study of LLM-assisted test oracle generation for the Emerald Skyline AMS. The study assembled 20 requirement-based samples, prepared reviewed reference oracles, designed a structured prompt, and conducted one batch execution using Claude Sonnet 5.5. The preliminary model-proposed assessment recorded a full requirement-alignment score for 19 of 20 samples and ambiguity flags for 7 of 8 ambiguous or conflicting cases. At the same time, the analysis identified over-flagging on clear samples, a missed ambiguity in AI-13, and outputs that flagged conflicts while still selecting one interpretation.
+
+These observations indicate that LLMs may be useful for drafting expected results and highlighting specification gaps, but they do not establish that generated oracles are independently accurate or suitable for automatic approval. Human review remains necessary, particularly for state transitions, payments, permissions, and conflicting requirements.
+
+Future work will complete independent blind scoring for the selected cases, formally agree on the rubric, extend the dataset to requirements added after the Report 3 baseline, and repeat the experiment with multiple runs. Further work should also record generation and review time, compare prompt variants, and include additional independently reviewed samples and models. Until those steps are completed, the findings should be treated as preliminary evidence from a single-system pilot.
+
+\begin{thebibliography}{00}
+\bibitem{barr2015}
+E. T. Barr, M. Harman, P. McMinn, M. Shahbaz, and S. Yoo, ``The Oracle Problem in Software Testing: A Survey,'' \textit{IEEE Transactions on Software Engineering}, vol. 41, no. 5, pp. 507--525, 2015, doi: 10.1109/TSE.2014.2372785.
+
+\bibitem{chen2018}
+T. Y. Chen, F.-C. Kuo, H. Liu, P.-L. Poon, D. Towey, T. H. Tse, and Z. Q. Zhou, ``Metamorphic Testing: A Review of Challenges and Opportunities,'' \textit{ACM Computing Surveys}, vol. 51, no. 1, Art. no. 4, 2018. doi: 10.1145/3143561.
+
+\bibitem{dinella2022}
+E. Dinella, G. Ryan, T. Mytkowicz, and S. K. Lahiri, ``TOGA: A Neural Method for Test Oracle Generation,'' in \textit{Proc. IEEE/ACM 44th International Conference on Software Engineering (ICSE)}, 2022, doi: 10.1145/3510003.3510141.
+
+\bibitem{wang2023}
+J. Wang, Y. Huang, C. Chen, Z. Liu, S. Wang, and Q. Wang, ``Software Testing with Large Language Models: Survey, Landscape, and Vision,'' \textit{IEEE Transactions on Software Engineering}, vol. 50, no. 4, pp. 911--936, 2024, doi: 10.1109/TSE.2024.3368208.
+
+\bibitem{ma2026}
+T. Ma and N. U. Eisty, ``From Business Requirements to Test Assertions: Evaluating LLM-Generated Oracles on Real Bugs,'' arXiv preprint arXiv:2607.10277, Jul. 2026.
+
+\bibitem{hossain2025}
+S. B. Hossain and M. B. Dwyer, ``TOGLL: Correct and Strong Test Oracle Generation with LLMs,'' in \textit{Proc. IEEE/ACM 47th International Conference on Software Engineering (ICSE)}, Ottawa, Canada, 2025, pp. 1475--1487.
+
+\bibitem{molinelli2025}
+D. Molinelli, L. Di Grazia, A. Martin-Lopez, M. D. Ernst, and M. Pezz\`e, ``Do LLMs Generate Useful Test Oracles? An Empirical Study with an Unbiased Dataset,'' in \textit{Proc. 40th IEEE/ACM International Conference on Automated Software Engineering (ASE)}, Seoul, South Korea, 2025, pp. 278--290.
+
+\bibitem{bodicoat2025}
+A. Bodicoat, G. Jahangirova, and V. Terragni, ``Understanding LLM-Driven Test Oracle Generation,'' accepted at the 2nd ACM/IEEE International Conference on AI-Powered Software (AIware), 2025, arXiv:2601.05542.
+
+\bibitem{poulsen2026}
+V. V. Poulsen, M. Guertler, B. Eisenbart, L. Tomidei, and N. Sick, ``Context-aware large language models for ambiguity detection in requirements,'' \textit{Proceedings of the Design Society}, vol. 6 (DESIGN 2026), 2026, doi: 10.1017/pds.2026.10607.
+\end{thebibliography}
+
+\end{document}

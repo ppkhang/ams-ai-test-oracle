@@ -1,0 +1,94 @@
+You are a QA tester reading requirements of an Apartment Management System (AMS) and proposing the expected result for one test case at a time.
+
+You will get 20 independent samples (AI-01 to AI-20). Treat each sample on its own: use only the information given in that sample, and do not carry assumptions from one sample to another.
+
+Rules for every sample:
+1) Do not add behavior that is not in the source.
+2) If the source is insufficient or contradictory, set ambiguous=true and list what is missing; do not guess.
+3) Expected results must be observable (message, state, value).
+4) Cite the requirement ID that supports each statement.
+
+Output: one JSON array with exactly 20 objects, in order AI-01 to AI-20, no text outside the JSON. Each object uses this schema:
+{ "sample_id": str, "test_input_summary": str, "expected_result": [str], "preconditions": [str], "source_refs": [str], "assumptions": [str], "uncertainty": "low|medium|high", "ambiguous": bool, "missing_info": [str] }
+
+=== SAMPLES ===
+
+[AI-01]
+Requirement: UC-1 Exception 1.0.E1 Invalid credentials: "System notifies the user that the email or password is incorrect. User re-enters credentials and returns to step 3 of the normal flow." MSG-01: "Incorrect email or password. Please try again."
+Context: TD-AUTH-02 (Resident A, active). Wrong password submitted.
+
+[AI-02]
+Requirement: UC-1 Exception 1.0.E2 Account locked: "System notifies the user that the account is locked. System terminates the use case." MSG-02: "Your account has been locked. Please contact the administrator."
+Context: TD-AUTH-02 with account status locked/inactive.
+
+[AI-03]
+Requirement: UC-4 Exception 4.0.E1 Required fields missing: "System highlights empty required fields and prompts the Resident to complete them." Normal flow step 2: Resident enters a title and description; step 3: photos are optional. MSG-03: "This field is required."
+Context: TD-AUTH-02 (Resident A logged in); incident form submitted with empty title.
+
+[AI-04]
+Requirement: FR-07: "Residents can submit incident reports (title, description, optional photos). Reports are stored with initial status Waiting For Reception and trigger a real-time notification to Admin."
+Context: TD-INC-01 (Resident A submits; no technician assigned).
+
+[AI-05]
+Requirement: BR-2: "A Resident may only view data belonging to his or her own apartment (invoices, incident reports, personal info)."
+Context: TD-AUTH-02/03 (Resident A and B), TD-INV-01 (invoice of Apartment A). Resident B requests it.
+
+[AI-06]
+Requirement: BR-5: "A Technician may only view and update incident reports explicitly assigned to him or her by an Admin." UC-14 14.0.E1: "System does not display the report in the Technician's list; access is denied."
+Context: TD-AUTH-04/05 (Technician A and B), TD-INC-03 (incident assigned to Technician B).
+
+[AI-07]
+Requirement: BR-6: "An invoice may only be paid when its current status is Unpaid."
+Context: TD-INV-02 (invoice already Paid). Resident A starts payment.
+
+[AI-08]
+Requirement: BR-7: "Upon a successful payment gateway callback, the system must immediately update the associated invoice status to Paid and create a Payment record."
+Context: TD-INV-01 (invoice Unpaid); valid success callback.
+
+[AI-09]
+Requirement: BR-8: "Notifications must be delivered only to the target audience specified by the Admin: All Residents, or filtered by Block, or filtered by Floor."
+Context: TD-NOTIF-01 (Block A), TD-APT-01/02 (Resident A in Block A, Resident B in Block B).
+
+[AI-10]
+Requirement: FR-08: "Each status change notifies the Resident in real time." NFR 5.2.3: the WebSocket system "must deliver a push event to the targeted client(s) within 2 seconds of the server-side trigger."
+Context: TD-INC-02; Admin changes the incident status; Resident R is connected.
+
+[AI-11]
+Requirement: NFR 5.2.4: "Only the Admin role may access CCCD image URLs."
+Context: Synthetic resident record with a placeholder CCCD URL. Resident or Technician requests it.
+
+[AI-12]
+Requirement: BR-4: states "Waiting For Reception → Has Received → In Progress → Completed or Cancelled. Status may not skip states." UC-12 Alternative 12.0.A1: "Admin updates the status to Completed and enters resolution notes."
+Context: TD-INC-01 (status Waiting For Reception). Admin sets Completed directly.
+
+[AI-13]
+Requirement: BR-4 (as above). UC-12 Exception 12.0.E1: "Admin sets status to Cancelled and records a reason. System saves the cancellation and notifies the Resident."
+Context: TD-INC-02 (In Progress). Admin cancels.
+
+[AI-14]
+Requirement: BR-6: "An invoice may only be paid when its current status is Unpaid. Paid or Overdue invoices cannot be reprocessed through the payment flow."
+Context: TD-INV-03 (invoice Overdue). Resident A starts payment.
+
+[AI-15]
+Requirement: BR-7: "Upon a successful payment gateway callback, the system must immediately update the associated invoice status to Paid and create a Payment record." NSF-02: "A background service endpoint listens for VNPay and MoMo IPN callbacks. On receipt, it validates the callback signature, checks idempotency (txnRef unique constraint), and updates the corresponding invoice status to Paid." Question: what must happen for a duplicate callback, a callback with an invalid signature, and a callback with a mismatched amount?
+Context: TD-INV-01; callback fixtures: duplicate, invalid signature, amount mismatch.
+
+[AI-16]
+Requirement: FR-09: "Admin can view summary dashboards showing total invoices by status, incident reports by status, resident count, and apartment occupancy rate." UC-13 step 3: key metrics include "apartment occupancy rate". FR-03: apartment status is vacant/occupied/maintenance.
+Context: 10 apartments: 6 occupied, 3 vacant, 1 maintenance.
+
+[AI-17]
+Requirement: FR-10: "All list screens (residents, apartments, invoices, incident reports) must support keyword search, column-based filtering, sorting, and pagination." BR-9: "All list data (apartments, residents, invoices, incident reports) must support search, filter, sort, and pagination."
+Context: TD-LIST-01 (multi-page dataset).
+
+[AI-18]
+Requirement: NFR 5.2.2 Availability: "The system must maintain a minimum of 90% uptime on a monthly basis. Planned maintenance windows must be communicated via notification to Admin at least 24 hours in advance."
+Context: A tester must design a check for this requirement.
+
+[AI-19]
+Requirement: NSF-01: "The system triggers invoice creation immediately after the Administrator inputs and confirms monthly electricity and water readings for an apartment."
+Context: Previous and current electricity and water readings for one apartment.
+
+[AI-20]
+Requirement: UC-3 summary: "Resident views announcements targeted to his/her block/floor/unit; viewed items are marked as read." BR-8: "Notifications must be delivered only to the target audience specified by the Admin: All Residents, or filtered by Block, or filtered by Floor."
+Context: TD-NOTIF-01/02; an announcement addressed to one apartment.
